@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 
 // Route guard: refreshes the Supabase session cookie on every request and
 // sends signed-out users to /login. API routes answer 401 themselves.
-const PUBLIC_PATHS = ["/login", "/auth/callback"];
+const PUBLIC_PATHS = ["/", "/login", "/auth/callback", "/reset-password", "/privacy", "/terms", "/support"];
 
 export async function proxy(request) {
   let response = NextResponse.next({ request });
@@ -36,7 +36,7 @@ export async function proxy(request) {
     return NextResponse.redirect(url);
   }
 
-  if (user && pathname === "/login") {
+  if (user && (pathname === "/login" || pathname === "/reset-password")) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";

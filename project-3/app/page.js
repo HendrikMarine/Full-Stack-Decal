@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import Link from "next/link";
 
 export default function Home() {
-  redirect("/dashboard");
+  return <main className="min-h-screen bg-paper text-ink"><header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6"><span className="font-mono text-xs uppercase tracking-[.2em]">Coffee Chat CRM</span><Link className="border border-ink px-4 py-2 text-sm" href="/login">Log in / Sign up</Link></header><section className="mx-auto max-w-6xl px-6 py-24 sm:py-36"><p className="eyebrow mb-5">A calmer way to recruit</p><h1 className="max-w-3xl text-5xl font-light leading-tight sm:text-7xl">Build relationships.<br/>Remember the next step.</h1><p className="mt-8 max-w-xl text-lg text-muted">Keep networking contacts, coffee chat notes, follow-ups, and applications in one private workspace.</p><Link className="mt-9 inline-flex bg-ink px-6 py-3 text-paper" href="/login">Start your CRM</Link></section><footer className="mx-auto flex max-w-6xl gap-6 px-6 py-8 text-sm text-muted"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/support">Support</Link></footer></main>;
 }

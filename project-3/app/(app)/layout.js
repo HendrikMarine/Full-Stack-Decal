@@ -8,6 +8,8 @@ export default async function AppLayout({ children }) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  const { data: profile } = await supabase.from("profiles").select("onboarding_completed").eq("id", user.id).maybeSingle();
+  if (!profile?.onboarding_completed) redirect("/onboarding");
 
   return (
     <div className="min-h-screen">

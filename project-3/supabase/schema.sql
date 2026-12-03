@@ -6,9 +6,14 @@ create type app_stage as enum ('wishlist','applied','interview','offer','rejecte
 
 create table profiles (
   id uuid primary key references auth.users(id) on delete cascade,
+  email text,
   full_name text,
   tracks text[] not null default '{}',
   default_cadence_days int not null default 14 check (default_cadence_days between 1 and 365),
+  reminder_email_enabled boolean not null default true,
+  reminder_frequency text not null default 'daily' check (reminder_frequency in ('daily', 'weekly')),
+  timezone text not null default 'America/Los_Angeles',
+  onboarding_completed boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -97,9 +102,19 @@ create policy "own applications" on applications for all using (user_id = auth.u
 create function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, full_name) values (new.id, new.raw_user_meta_data->>'full_name');
+  insert into public.profiles (id, email, full_name) values (new.id, new.email, new.raw_user_meta_data->>'full_name');
   return new;
 end; $$;
+
+create function public.sync_profile_email() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.profiles set email = new.email where id = new.id;
+  return new;
+end; $$;
+create trigger on_auth_user_email_changed after update of email on auth.users
+for each row when (old.email is distinct from new.email)
+execute function public.sync_profile_email();
 
 create trigger on_auth_user_created after insert on auth.users
 for each row execute function public.handle_new_user();
@@ -115,9 +130,63 @@ end; $$;
 create trigger contacts_touch before update on contacts
 for each row execute function public.touch_updated_at();
 
+-- Keep derived contact dates transactionally aligned with interaction history.
+-- The API no longer needs a second, failure-prone write after adding/editing a chat.
+create function public.refresh_contact_followup() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  target_contact uuid;
+  cadence int;
+  default_cadence int;
+  latest date;
+begin
+  if tg_op = 'DELETE' then target_contact := old.contact_id; else target_contact := new.contact_id; end if;
+  select c.cadence_days, coalesce(p.default_cadence_days, 14)
+    into cadence, default_cadence
+    from public.contacts c left join public.profiles p on p.id = c.user_id
+    where c.id = target_contact;
+  if not found then
+    if tg_op = 'DELETE' then return old; else return new; end if;
+  end if;
+  select max(occurred_on) into latest from public.interactions where contact_id = target_contact;
+  update public.contacts set last_contact_on = latest,
+    next_follow_up_on = case when latest is null then null else latest + coalesce(cadence, default_cadence) end
+    where id = target_contact;
+  if tg_op = 'DELETE' then return old; else return new; end if;
+end; $$;
+create trigger interactions_refresh_contact
+after insert or update or delete on interactions
+for each row execute function public.refresh_contact_followup();
+
 create index on contacts (user_id, next_follow_up_on);
 create index on interactions (contact_id, occurred_on desc);
 create index on applications (user_id, season, stage);
+
+-- Per-user API write/read throttle: at most 120 requests per minute.
+create table api_rate_limits (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  minute_bucket timestamptz not null,
+  request_count int not null default 0,
+  primary key (user_id, minute_bucket)
+);
+alter table api_rate_limits enable row level security;
+create function public.consume_api_rate_limit(p_user_id uuid) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  current_count int;
+  bucket timestamptz := date_trunc('minute', now());
+begin
+  if p_user_id is distinct from auth.uid() then return false; end if;
+  insert into public.api_rate_limits(user_id, minute_bucket, request_count) values (p_user_id, bucket, 1)
+  on conflict (user_id, minute_bucket) do update set request_count = api_rate_limits.request_count + 1
+  returning request_count into current_count;
+  if current_count = 1 then
+    delete from public.api_rate_limits where user_id = p_user_id and minute_bucket < bucket - interval '7 days';
+  end if;
+  return current_count <= 120;
+end; $$;
+revoke all on function public.consume_api_rate_limit(uuid) from public;
+grant execute on function public.consume_api_rate_limit(uuid) to authenticated;
 
 -- API access for the app's roles. Supabase usually grants this automatically, but only
 -- when "Grant API access to new tables" is on, so grant it explicitly. RLS above still

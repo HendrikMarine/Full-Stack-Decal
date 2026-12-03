@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, Field, Logo } from "@/components/ui";
+import Link from "next/link";
 
 // Label tag "0 1 2 ... 23" with 3 circled ("Line 3")
 function LineTag() {
@@ -150,6 +151,8 @@ function LoginForm() {
               {mode === "login" ? "Log in" : "Create account"}
             </Button>
           </form>
+
+          {mode === "login" && <Link href="/reset-password" className="mt-4 inline-block text-sm underline">Forgot password?</Link>}
 
           <div className="my-6 flex items-center gap-3">
             <span className="h-px flex-1 bg-hairline" />

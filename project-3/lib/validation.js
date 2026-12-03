@@ -97,6 +97,10 @@ export const profileUpdate = z.object({
   full_name: optText(120),
   tracks: z.array(trackEnum).max(5).optional(),
   default_cadence_days: z.coerce.number().int().min(1, "At least 1 day").max(365, "At most 365 days").optional(),
+  reminder_email_enabled: z.boolean().optional(),
+  reminder_frequency: z.enum(["daily", "weekly"]).optional(),
+  timezone: z.string().min(1).max(100).optional(),
+  onboarding_completed: z.boolean().optional(),
 });
 
 export const importRow = z.object({

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "./supabase/server.js";
+import { reportError } from "./server/monitoring.js";
 
 export function ok(data, status = 200) {
   return NextResponse.json({ data }, { status });
@@ -18,6 +19,9 @@ export async function requireUser() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { response: fail("Not signed in", 401) };
+  const { data: allowed, error: limitError } = await supabase.rpc("consume_api_rate_limit", { p_user_id: user.id });
+  if (limitError) return { response: fail("Rate limiting is not configured. Apply the current database schema.", 503) };
+  if (!allowed) return { response: fail("Too many requests. Please wait a minute and try again.", 429) };
   return { supabase, user };
 }
 
@@ -44,7 +48,7 @@ export async function parseBody(request, schema) {
 
 // Turn a Supabase/Postgres error into a safe response.
 export function dbError(error) {
-  console.error(error);
+  void reportError(error, { source: "api" });
   if (error?.code === "23505") return fail("That already exists", 409);
   if (error?.code === "23503") return notFound("A linked record was not found");
   return fail("Something went wrong saving that. Please try again.", 500);

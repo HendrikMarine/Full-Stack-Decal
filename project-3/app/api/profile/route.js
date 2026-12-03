@@ -6,6 +6,7 @@ export async function GET() {
   const { supabase, user, response } = await requireUser();
   if (response) return response;
   const profile = await getProfile(supabase, user.id);
+  if (user.email && !profile.email) await supabase.from("profiles").update({ email: user.email }).eq("id", user.id);
   return ok({ ...profile, email: user.email });
 }
 
