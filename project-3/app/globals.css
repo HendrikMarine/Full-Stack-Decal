@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+/* Maison Margiela-inspired: monochrome, square corners, no shadows.
+   The only color is overdue red. */
+:root {
+  --paper: #ffffff;
+  --sunk: #f3f3f1;
+  --ink: #000000;
+  --muted: #6e6e6e;
+  --faint: #a6a6a6;
+  --hairline: #e2e2e2;
+  --line: #000000;
+  --overdue: #b3261e;
+  --overdue-bg: #f7e6e4;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-hairline: var(--hairline);
+  --color-line: var(--line);
+  --color-overdue: var(--overdue);
+  --color-overdue-bg: var(--overdue-bg);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --radius-none: 0;
+}
+
+html,
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Square corners and no shadows everywhere, including native controls. */
+*,
+*::before,
+*::after {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* The one exception: circled numerals (nav, Line 3 tag). */
+.round {
+  border-radius: 9999px !important;
+}
+
+/* Visible keyboard focus: a 2px black outline. */
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.eyebrow {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.field {
+  width: 100%;
+  border: 1px solid var(--hairline);
+  background: var(--paper);
+  padding: 9px 12px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.field:hover {
+  border-color: var(--faint);
+}
+.field:focus {
+  border-color: var(--ink);
+  outline: none;
+}
+.field[aria-invalid="true"] {
+  border-color: var(--overdue);
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.toast-in {
+  animation: toast-in 160ms ease-out;
+}
+
+@keyframes pulse-bar {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.skeleton {
+  background: var(--sunk);
+  animation: pulse-bar 1.2s ease-in-out infinite;
+}
